@@ -114,7 +114,6 @@ apps/web/public/thumbs/
 !apps/web/public/*.png
 !apps/web/public/*.ico
 !apps/web/public/avatar.webp
-!apps/web/public/nayuta.avif
 !logo.jpg
 !docs/**/*.png
 !packages/**/assets/**

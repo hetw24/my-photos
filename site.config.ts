@@ -19,7 +19,7 @@ export interface SiteConfig {
   /**
    * 登录页壁纸（桌面端）。填完整 URL 即可，站点不再打包壁纸文件。
    * - 支持 `https://...`、`//...`、`data:...`，或以 `/` 开头的站内路径
-   * - 留空则退回仓库内的 `nayuta.avif`；两者都没有时使用纯渐变背景
+   * - 留空则使用纯渐变背景
    */
   wallpaper?: string
   /**
