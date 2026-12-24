@@ -1,0 +1,125 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+
+public/og-image-*.png
+test-svg-font-rendering.png
+test-traditional-font-rendering.png
+thomas-x2d-xcd-25v-1.jpg
+thomas-x2d-xcd-25v-1.webp
+
+# config.json 是站点品牌配置(公开信息,无密钥),必须随仓库提交,
+# 否则 CI 上 site.config.ts 的 import('./config.json') 会让 Vite 构建直接失败
+.env
+builder.config.ts
+
+apps/web/assets-git
+# photos-manifest.json / thumbnails / photos 需要提交进仓库,
+# 供 Cloudflare Pages 等静态部署直接构建(见 docs/deployment.md Option C)
+
+# Google Photos 同步的原图下载缓存(每张照片的本地副本,发布副本在 apps/web/public/photos)
+/photos-cache/
+# 演示照片克隆目录(pnpm build:demo 生成,根锚定避免误伤 apps/web/public/photos)
+/photos/
+# 后端运行时快照杂物
+be/session
+.vercel
+*/*/.next
+.claude
+
+apps/web/public/originals
+
+# variant cluster report (pnpm build:variant-report)
+cluster-report.html
+cluster-report.json
+apps/web/src/data/.cache/
+
+# og-image-storage plugin generated files
+functions/
+
+# superpowers brainstorming workspace
+.superpowers/
+.tmp-acceptance-*/
+apps/mobile/.tmp-derived-*/
+**/xcuserdata/
+**/*.xcuserstate
+docs/app-store-assets/composites/01-discover.png
+docs/app-store-assets/composites/02-immersive.png
+docs/app-store-assets/composites/03-presented.png
+docs/app-store-assets/composites/04-full-frame.png
+docs/app-store-assets/composites/05-calm-home.png
+docs/app-store-assets/composites/contact-sheet.png
+docs/app-store-assets/composites-v2/01-discover.png
+docs/app-store-assets/composites-v2/02-search.png
+docs/app-store-assets/composites-v2/03-gallery.png
+docs/app-store-assets/composites-v2/04-immersive.png
+docs/app-store-assets/composites-v2/05-photo-info.png
+docs/app-store-assets/composites-v2/contact-sheet.png
+docs/app-store-assets/composites-v3/01-discover.png
+docs/app-store-assets/composites-v3/02-search.png
+docs/app-store-assets/composites-v3/03-gallery.png
+docs/app-store-assets/composites-v3/04-immersive.png
+docs/app-store-assets/composites-v3/05-photo-info.png
+docs/app-store-assets/composites-v3/contact-sheet.png
+docs/app-store-assets/composites-v4/01-discover.png
+docs/app-store-assets/composites-v4/02-search.png
+docs/app-store-assets/composites-v4/03-reactions.png
+docs/app-store-assets/composites-v4/04-immersive.png
+docs/app-store-assets/composites-v4/05-photo-info.png
+docs/app-store-assets/composites-v4/contact-sheet.png
+docs/app-store-assets/iap-review/app.afilmory.sponsor.jpg
+docs/app-store-assets/iap-review/app.afilmory.sponsor.png
+docs/app-store-assets/ipad/01-explore.png
+docs/app-store-assets/raw/01-current.png
+docs/app-store-assets/raw/02-other-simulator.png
+docs/app-store-assets/raw/03-production-launch.png
+docs/app-store-assets/raw/04-photo-viewer.png
+docs/app-store-assets/raw/05-photo-harbor.png
+docs/app-store-assets/raw/06-photo-bridge.png
+docs/app-store-assets/raw/07-photo-snow.png
+docs/app-store-assets/raw/08-search-results.png
+docs/app-store-assets/raw/09-gallery-masonry.png
+docs/app-store-assets/raw/10-photo-info-exif.png
+docs/app-store-assets/raw/11-photo-reactions.png
+scripts/generate-app-store-composites.mjs
+
+# build/report artifacts
+.asc/
+tmp-asc/
+acceptance-report/
+/metadata/
+apps/mobile/metadata/
+apps/mobile/fastlane/metadata/
+
+# ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====
+.git/
+.hg/
+.svn/
+bower_components/
+jspm_packages/
+__pycache__/
+site-packages/
+venv/
+coverage/
+htmlcov/
+lcov-report/
+cmakefiles/
+cmake-build-*/
+bazel-*/
+pods/
+deriveddata/
+storybook-static/
+playwright-report/
+test-results/
+allure-results/
+allure-report/
+cdk.out/
+*.egg-info/
+*.dist-info/
+eggs/
+pip-wheel-metadata/
+wheels/
+# ----- ↑ 以上为 ZCode 默认排除规则（自定义规则请写在本行下方，不会被同步/恢复改动）-----
+# 自定义规则写在下方（本行提示可删除）

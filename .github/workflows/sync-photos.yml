@@ -1,0 +1,73 @@
+name: Sync Photos
+
+# 从 Google Drive 增量同步照片清单,有变化就提交并触发部署。
+#
+# 触发方式:
+#   - Google Apps Script 发现 Drive 文件夹有变动时发 repository_dispatch(drive-changed),
+#     脚本见 scripts/apps-script/drive-watch.gs
+#   - 在 Actions 页面手动运行
+#
+# 需要的仓库 Secrets:
+#   GOOGLE_DRIVE_FOLDER_ID / GOOGLE_DRIVE_CLIENT_ID / GOOGLE_DRIVE_CLIENT_SECRET / GOOGLE_DRIVE_REFRESH_TOKEN
+
+on:
+  repository_dispatch:
+    types: [drive-changed]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-photos
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Prepare builder config
+        run: cp builder.config.ci.ts builder.config.ts
+
+      - name: Build manifest from Google Drive
+        env:
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+          GOOGLE_DRIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_DRIVE_REFRESH_TOKEN }}
+        run: pnpm --filter @afilmory/builder cli --no-ui
+
+      # 只提交清单;用 GITHUB_TOKEN 推送不会触发 push 工作流,所以下一步手动触发部署
+      - name: Commit manifest
+        id: commit
+        run: |
+          git add apps/web/src/data/photos-manifest.json
+          if git diff --cached --quiet; then
+            echo "照片没有变化"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -m "photos: update manifest"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Trigger deploy
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-web.yml --ref main

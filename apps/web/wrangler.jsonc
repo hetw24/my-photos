@@ -1,0 +1,12 @@
+{
+  "name": "afilmory-web-worker",
+  "main": "worker.js",
+  "compatibility_date": "2025-06-05",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // 访问密码需要 Worker 先看到首页、缩略图和原图请求;/assets、/vendor 在 Worker 里直接放行
+    "run_worker_first": true
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "He-TWの相册",
+  "title": "He-TWの相册",
+  "description": "淡看云烟随风去,笑拥晨光自怡然。",
+  "url": "https://album.07210d00.kdns.fr",
+  "accentColor": "#007bff",
+  "wallpaper": "https://img.cdn1.vip/i/6b13bda5e7241_1796455845.webp",
+  "wallpaperMobile": "https://img.cdn1.vip/i/6b21080106d57_1797326849.webp",
+  "viewer": {
+    "regions": {
+      "accentSource": "system",
+      "labelPlacement": "edge"
+    }
+  },
+  "author": {
+    "name": "He-TW",
+    "url": "https://home.hetw24.dpdns.org/",
+    "avatar": "avatar.webp"
+  },
+  "social": {
+    "github": "https://github.com/hetw24",
+    "twitter": "https://x.com/LunarGossip"
+  },
+  "beian": {
+    "icp": {
+      "enabled": false,
+      "number": "XICP备xxxxxxxx号",
+      "link": "https://beian.miit.gov.cn/"
+    },
+    "police": {
+      "enabled": false,
+      "number": "X公网安备xxxxxxxxxxxxxx号",
+      "code": "xxxxxxxxxxxxxx",
+      "icon": "https://example.com/beian.png"
+    }
+  },
+  "telemetry": {
+    "vibeloft": true
+  }
+}

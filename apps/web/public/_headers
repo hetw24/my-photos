@@ -1,0 +1,31 @@
+# Cloudflare Pages 响应头规则（构建时随 public/ 拷到 dist 根目录）
+# 语法：路径行 + 缩进的一行头。带 * 的通配可匹配任意后缀；多条规则命中时按顺序应用。
+#
+# CF Pages 的默认值是 max-age=14400, must-revalidate —— 浏览器每次都要回来问一遍，
+# 所以这里按“文件名是否带哈希”分两类：带哈希的永久缓存，不带哈希的长缓存 + 后台重验。
+
+# 构建产物：文件名含内容哈希，内容一变文件名就变，可以放心 immutable
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 入口 HTML：必须每次回源确认，否则发版后访客还会拿到旧的 index（连带旧的资源清单）
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+# 构建期生成的 WebP 缩略图:文件名带内容摘要,换图即换名,可以永久缓存
+/thumbs/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 站点固定资源（文件名不带哈希）：长缓存，但允许先用旧图渲染、后台悄悄更新，
+# 换头像/壁纸后最多再访问一次就能看到新图，且不会阻塞首屏。
+/avatar.webp
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+
+/nayuta.avif
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000

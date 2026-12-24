@@ -1,0 +1,99 @@
+name: Deploy Web Gallery
+
+# 一键部署图库静态站点到 Cloudflare Workers(Static Assets + /gd 图片代理)。
+#
+# 前置条件(仓库 Settings → Secrets and variables → Actions):
+#   - CLOUDFLARE_API_TOKEN   Cloudflare API 令牌,需要 "Workers Scripts: Edit" 权限
+#   - CLOUDFLARE_ACCOUNT_ID  Cloudflare 账户 ID(仪表盘右侧栏)
+#
+# 照片产物(photos-manifest.json、thumbnails/、photos/)与 config.json 随仓库提交,
+# 构建过程不需要任何照片存储凭据;新增照片后本地重新 build:manifest 并推送即可。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/**'
+      - 'locales/**'
+      - 'site.config.ts'
+      - 'config.json'
+      - '.github/workflows/deploy-web.yml'
+
+concurrency:
+  group: afilmory-web
+  # 旧的一次"photos: update manifest"还没跑完时,再推新的 manifest 直接取消旧的:
+  # 排队等待的时间全部计费,而最终部署的总是最新 commit,跑两次没有任何收益
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Ensure site config exists
+        run: test -f config.json || cp config.example.json config.json
+
+      - name: Ensure manifest exists
+        run: >
+          test -f apps/web/src/data/photos-manifest.json ||
+          echo '{"version":"v10","data":[],"cameras":[],"lenses":[]}' > apps/web/src/data/photos-manifest.json
+
+      # 把缩略图压成 WebP 打进静态资源,访客不再每张都回源 Google Drive;失败的保留 /gd 兜底。
+      # 每次部署现做、不提交、不进 Actions 缓存:公开仓库的缓存可能被 fork PR 的工作流读到
+      - name: Build static thumbnails
+        continue-on-error: true
+        env:
+          ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
+        run: node scripts/build-static-thumbs.mjs
+
+      - name: Build web gallery
+        run: pnpm --filter web exec vite build
+
+      # 类型检查作为部署门禁:构建成功但类型有误时中止发布,避免坏站点上线
+      - name: Type check
+        run: pnpm --filter web type-check
+
+      - name: Deploy to Cloudflare Workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: apps/web
+        run: pnpm dlx wrangler@4 deploy
+
+      # 访问密码:仓库 Secrets 里有 ACCESS_PASSWORD 就同步给 Worker(不设则相册公开)。
+      # 密码只存在 GitHub/Cloudflare 的 Secret 里,不进代码、不进构建产物
+      - name: Sync access password to Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
+        working-directory: apps/web
+        run: |
+          if [ -n "$ACCESS_PASSWORD" ]; then
+            printf '%s' "$ACCESS_PASSWORD" | pnpm dlx wrangler@4 secret put ACCESS_PASSWORD
+          else
+            echo "未设置 ACCESS_PASSWORD,相册保持公开"
+          fi
+
+      # 部署完成即全量预热边缘缓存:上传的当刻所有图片就已"存入"缓存,
+      # 无需等首次访问;缓存保留 1 年,到期后由定时任务或首次读取自动重建
+      # 预热属尽力而为:偶发的 Drive 瞬断/限流不应把成功的部署标红
+      - name: Warm image cache
+        continue-on-error: true
+        env:
+          ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
+        run: node scripts/warm-image-cache.mjs

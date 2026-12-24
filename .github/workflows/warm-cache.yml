@@ -1,0 +1,29 @@
+name: Warm Image Cache
+
+# 定时预热 CF 边缘图片缓存,避免不常访问导致的冷缓存慢加载。
+# 站点地址可用仓库 Variables 里的 SITE_URL 覆盖(默认 pages.dev 地址)。
+
+on:
+  schedule:
+    - cron: '23 20 */3 * *' # 每 3 天 UTC 20:23(北京时间凌晨 4:23)
+  workflow_dispatch:
+
+concurrency:
+  group: warm-image-cache
+  cancel-in-progress: false
+
+jobs:
+  warm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Warm image cache
+        env:
+          ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
+        run: node scripts/warm-image-cache.mjs
