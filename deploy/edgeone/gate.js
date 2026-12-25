@@ -86,10 +86,7 @@ export async function handleUnlock(request, env) {
   }
   catch {}
   if (!password || !hasPassword(env) || !(await safeEqual(password, env.ACCESS_PASSWORD))) {
-    try {
-      await new Promise(resolve => setTimeout(resolve, 500))
-    }
-    catch {}
+    // EdgeOne 边缘函数里 setTimeout 会让脚本报错,所以这里不像 Cloudflare 版那样故意延迟
     return json({ ok: false }, { status: 401 })
   }
   const exp = Math.floor(Date.now() / 1000) + GATE_MAX_AGE
