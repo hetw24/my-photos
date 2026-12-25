@@ -61,8 +61,12 @@ export const LoginPage = () => {
     const unlocked = await unlockAccessGate(password)
     if (unlocked) {
       clearLoginReturnPath()
-      // 整页刷新:照片清单由 Worker 按 Cookie 注入首页 HTML,单页内跳转拿不到
-      window.location.replace(resolveSafeReturnPath(returnPath))
+      // 整页刷新:照片清单由服务端按 Cookie 注入首页 HTML,单页内跳转拿不到。
+      // 加一个时间戳参数:微信等内置浏览器会复用旧页面缓存,不加会一直停在密码页
+      const target = resolveSafeReturnPath(returnPath)
+      const [pathAndQuery, hash = ''] = target.split('#')
+      const separator = pathAndQuery.includes('?') ? '&' : '?'
+      window.location.replace(`${pathAndQuery}${separator}_=${Date.now()}${hash ? `#${hash}` : ''}`)
       return
     }
     setErrorKind('generic')
