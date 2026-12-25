@@ -12,7 +12,7 @@ import type { SessionPayload } from '~/lib/api/auth'
 import { authApi } from '~/lib/api/auth'
 import { ApiError } from '~/lib/api/http'
 
-import { isAccessGateEnabled, unlockAccessGate } from './access-gate'
+import { isAccessGateEnabled, submitAccessGateForm } from './access-gate'
 import { clearLoginReturnPath, readLoginReturnPath, resolveSafeReturnPath } from './login-return'
 import { LoginBackdrop } from './LoginBackdrop'
 
@@ -34,7 +34,10 @@ export const LoginPage = () => {
   const queryClient = useQueryClient()
   const [returnPath] = useState(() => readLoginReturnPath())
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [errorKind, setErrorKind] = useState<SignInErrorKind | null>(null)
+  const [errorKind, setErrorKind] = useState<SignInErrorKind | null>(() =>
+    // 表单提交密码错误时服务端会跳回 /login?error=1
+    new URLSearchParams(window.location.search).has('error') ? 'generic' : null,
+  )
 
   const isCloud = injectConfig.useCloud
   const isStaticGate = !isCloud && isAccessGateEnabled()
@@ -46,7 +49,7 @@ export const LoginPage = () => {
   const isSignedIn = Boolean(sessionQuery.data?.user)
   const isSessionPending = isCloud && sessionQuery.isPending
 
-  const handleGateUnlock = async (event: FormEvent<HTMLFormElement>) => {
+  const handleGateUnlock = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSubmitting) {
       return
@@ -58,19 +61,8 @@ export const LoginPage = () => {
     }
     setIsSubmitting(true)
     setErrorKind(null)
-    const unlocked = await unlockAccessGate(password)
-    if (unlocked) {
-      clearLoginReturnPath()
-      // 整页刷新:照片清单由服务端按 Cookie 注入首页 HTML,单页内跳转拿不到。
-      // 加一个时间戳参数:微信等内置浏览器会复用旧页面缓存,不加会一直停在密码页
-      const target = resolveSafeReturnPath(returnPath)
-      const [pathAndQuery, hash = ''] = target.split('#')
-      const separator = pathAndQuery.includes('?') ? '&' : '?'
-      window.location.replace(`${pathAndQuery}${separator}_=${Date.now()}${hash ? `#${hash}` : ''}`)
-      return
-    }
-    setErrorKind('generic')
-    setIsSubmitting(false)
+    // 整页表单提交:成功后服务端带 Cookie 跳回原页面(照片清单由服务端注入首页 HTML)
+    submitAccessGateForm(password, resolveSafeReturnPath(returnPath))
   }
 
   useEffect(() => {

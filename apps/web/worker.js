@@ -179,31 +179,53 @@ async function isUnlocked(request, env) {
   return safeEqual(signature, await hmacHex(env.ACCESS_PASSWORD, `gate:${exp}`))
 }
 
+/** 表单提交的回跳地址只允许本站路径,并带时间戳避免内置浏览器复用旧页面 */
+function safeReturnPath(value) {
+  const path = typeof value === 'string' ? value : '/'
+  const safe = path.startsWith('/') && !path.startsWith('//') && !path.startsWith('/login') ? path : '/'
+  return `${safe}${safe.includes('?') ? '&' : '?'}_=${Date.now()}`
+}
+
+/** 读取解锁请求:前端用原生表单提交(微信等内置浏览器只有整页跳转时才可靠地保存 Cookie),也兼容 JSON */
+async function readUnlockRequest(request) {
+  const contentType = request.headers.get('content-type') ?? ''
+  const text = await request.text()
+  if (contentType.includes('application/x-www-form-urlencoded')) {
+    const params = new URLSearchParams(text)
+    return { isForm: true, password: params.get('password') ?? '', returnTo: params.get('return') ?? '/' }
+  }
+  try {
+    return { isForm: false, password: String(JSON.parse(text).password ?? ''), returnTo: '/' }
+  }
+  catch {
+    return { isForm: false, password: '', returnTo: '/' }
+  }
+}
+
 async function handleUnlock(request, env) {
   if (request.method !== 'POST') {
     return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } })
   }
-  if (!gateEnabled(env)) {
-    return Response.json({ ok: true })
-  }
-  let password = ''
-  try {
-    password = String((await request.json()).password ?? '')
-  }
-  catch {}
-  if (!password || !(await safeEqual(password, env.ACCESS_PASSWORD))) {
+  const { isForm, password, returnTo } = await readUnlockRequest(request)
+  const passed = !gateEnabled(env) || (password && (await safeEqual(password, env.ACCESS_PASSWORD)))
+  if (!passed) {
     // 失败统一慢半秒,拖慢暴力尝试
     await new Promise(resolve => setTimeout(resolve, 500))
+    if (isForm) {
+      return new Response(null, { status: 303, headers: { 'Location': '/login?error=1', 'Cache-Control': 'no-store' } })
+    }
     return Response.json({ ok: false }, { status: 401, headers: { 'Cache-Control': 'no-store' } })
   }
-  const exp = Math.floor(Date.now() / 1000) + GATE_MAX_AGE
-  const token = `${exp}.${await hmacHex(env.ACCESS_PASSWORD, `gate:${exp}`)}`
-  return Response.json({ ok: true }, {
-    headers: {
-      'Cache-Control': 'no-store',
-      'Set-Cookie': `${GATE_COOKIE}=${token}; Max-Age=${GATE_MAX_AGE}; Path=/; HttpOnly; Secure; SameSite=Lax`,
-    },
-  })
+  const headers = { 'Cache-Control': 'no-store' }
+  if (gateEnabled(env)) {
+    const exp = Math.floor(Date.now() / 1000) + GATE_MAX_AGE
+    const token = `${exp}.${await hmacHex(env.ACCESS_PASSWORD, `gate:${exp}`)}`
+    headers['Set-Cookie'] = `${GATE_COOKIE}=${token}; Max-Age=${GATE_MAX_AGE}; Path=/; HttpOnly; Secure; SameSite=Lax`
+  }
+  if (isForm) {
+    return new Response(null, { status: 303, headers: { ...headers, Location: safeReturnPath(returnTo) } })
+  }
+  return Response.json({ ok: true }, { headers })
 }
 
 function handleLock() {

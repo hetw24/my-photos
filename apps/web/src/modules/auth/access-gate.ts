@@ -29,3 +29,23 @@ export const unlockAccessGate = async (input: string): Promise<boolean> => {
     return false
   }
 }
+
+/**
+ * 用原生表单整页提交密码:服务端校验后 303 跳回 returnTo 并写入 Cookie,失败跳到 /login?error=1。
+ * 微信等内置浏览器对 fetch 返回的 Cookie 和页面缓存处理不可靠,整页跳转最稳。
+ */
+export const submitAccessGateForm = (input: string, returnTo: string): void => {
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = '/api/access-gate/unlock'
+  form.style.display = 'none'
+  for (const [name, value] of [['password', input], ['return', returnTo]]) {
+    const field = document.createElement('input')
+    field.type = 'hidden'
+    field.name = name
+    field.value = value
+    form.append(field)
+  }
+  document.body.append(form)
+  form.submit()
+}
