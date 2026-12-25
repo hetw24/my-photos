@@ -10,4 +10,15 @@ export default defineBuilderConfig(() => ({
     clientSecret: process.env.GOOGLE_DRIVE_CLIENT_SECRET,
     refreshToken: process.env.GOOGLE_DRIVE_REFRESH_TOKEN,
   },
+  system: {
+    processing: {
+      // 与本地 builder.config.ts 保持一致:照片 ID 带 8 位摘要后缀,否则所有照片链接都会变
+      digestSuffixLength: 8,
+      enableLivePhotoDetection: true,
+      xmp: {
+        keywords: true,
+        regions: true,
+      },
+    },
+  },
 }))
