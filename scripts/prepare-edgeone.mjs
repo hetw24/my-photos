@@ -43,6 +43,12 @@ await fs.writeFile(
   `// 自动生成,勿改\nexport const FULL_HTML = ${JSON.stringify(fullHtml)}\nexport const LOCKED_HTML = ${JSON.stringify(lockedHtml)}\n`,
 )
 
+// 构建机上设了 ACCESS_PASSWORD 就记下「必须上锁」:万一线上读不到密码,中间件会全锁而不是公开
+await fs.writeFile(
+  path.join(generatedDir, 'config.js'),
+  `// 自动生成,勿改\nexport const GATE_REQUIRED = ${Boolean(process.env.ACCESS_PASSWORD)}\n`,
+)
+
 const leftovers = []
 for await (const file of fs.glob('**/*.html', { cwd: publicDir })) {
   leftovers.push(file)

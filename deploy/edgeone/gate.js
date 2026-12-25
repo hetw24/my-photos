@@ -2,12 +2,19 @@
 //   - ACCESS_PASSWORD 为空 = 相册公开;
 //   - 解锁后下发 HttpOnly 签名 Cookie(30 天),改密码即全部失效。
 
+import { GATE_REQUIRED } from './generated/config.js'
+
 export const GATE_COOKIE = 'afm_gate'
 const GATE_MAX_AGE = 30 * 24 * 3600
 const encoder = new TextEncoder()
 
-export function gateEnabled(env) {
+function hasPassword(env) {
   return typeof env?.ACCESS_PASSWORD === 'string' && env.ACCESS_PASSWORD.length > 0
+}
+
+/** 构建时设了密码(GATE_REQUIRED)但运行时读不到 = 配置出错,宁可全锁也不公开 */
+export function gateEnabled(env) {
+  return GATE_REQUIRED || hasPassword(env)
 }
 
 async function hmacHex(secret, message) {
@@ -52,6 +59,9 @@ export async function isUnlocked(request, env) {
   if (!gateEnabled(env)) {
     return true
   }
+  if (!hasPassword(env)) {
+    return false
+  }
   const token = readCookie(request, GATE_COOKIE)
   if (!token) {
     return false
@@ -75,7 +85,7 @@ export async function handleUnlock(request, env) {
     password = String((await request.json()).password ?? '')
   }
   catch {}
-  if (!password || !(await safeEqual(password, env.ACCESS_PASSWORD))) {
+  if (!password || !hasPassword(env) || !(await safeEqual(password, env.ACCESS_PASSWORD))) {
     try {
       await new Promise(resolve => setTimeout(resolve, 500))
     }

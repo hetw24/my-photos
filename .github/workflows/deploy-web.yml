@@ -102,12 +102,12 @@ jobs:
 
       # ---------- EdgeOne Makers(可选,国内访问更快)----------
       # 仓库 Secrets 里有 EDGEONE_API_TOKEN 才会部署,没有就跳过。
-      # 首次部署会自动建项目 my-photos,加速区域「全球(不含中国大陆)」,域名无需备案。
-      # 密码和 Drive 凭据在构建时打包进边缘函数(只在 EdgeOne 服务端,不会出现在网页里);
-      # env -i 保证除这几项外,构建机的其他环境变量一律不带进去。
+      # 项目 my-photos(加速区域「全球(不含中国大陆)」,域名无需备案)。
+      # 密码和 Drive 凭据写进 EdgeOne 项目的环境变量(只在 EdgeOne 服务端,不会出现在网页里)。
       - name: Deploy to EdgeOne
         env:
           EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          EDGEONE_PROJECT_ID: makers-10xlwqid1axz
           ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
           GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
           GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
@@ -119,9 +119,16 @@ jobs:
           fi
           node scripts/prepare-edgeone.mjs
           cd deploy/edgeone
+          mkdir -p .edgeone
+          printf '{"Name":"my-photos","ProjectId":"%s"}' "$EDGEONE_PROJECT_ID" > .edgeone/project.json
+          npm i -g edgeone@1.7.14 --silent
+          for key in ACCESS_PASSWORD GOOGLE_DRIVE_CLIENT_ID GOOGLE_DRIVE_CLIENT_SECRET GOOGLE_DRIVE_REFRESH_TOKEN; do
+            value="${!key}"
+            if [ -n "$value" ]; then
+              edgeone makers env set "$key" "$value" -e production -t "$EDGEONE_API_TOKEN" > /dev/null
+              echo "已同步环境变量 $key"
+            fi
+          done
+          # env -i:构建机的其他环境变量一律不带进 EdgeOne 构建
           env -i PATH="$PATH" HOME="$HOME" \
-            ACCESS_PASSWORD="$ACCESS_PASSWORD" \
-            GOOGLE_DRIVE_CLIENT_ID="$GOOGLE_DRIVE_CLIENT_ID" \
-            GOOGLE_DRIVE_CLIENT_SECRET="$GOOGLE_DRIVE_CLIENT_SECRET" \
-            GOOGLE_DRIVE_REFRESH_TOKEN="$GOOGLE_DRIVE_REFRESH_TOKEN" \
-            npx -y edgeone@1.7.14 makers deploy -n my-photos -a overseas -t "$EDGEONE_API_TOKEN"
+            edgeone makers deploy -n my-photos -a overseas -t "$EDGEONE_API_TOKEN"
