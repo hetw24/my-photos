@@ -38,7 +38,7 @@ async function getAccessToken(env) {
 }
 
 function imageResponse(response) {
-  const headers = new Headers()
+  const headers = new Headers({})
   headers.set('Content-Type', response.headers.get('content-type') ?? 'image/jpeg')
   headers.set('Cache-Control', CACHE_CONTROL)
   return new Response(response.body, { status: 200, headers })
