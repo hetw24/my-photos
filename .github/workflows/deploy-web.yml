@@ -20,6 +20,8 @@ on:
       - 'site.config.ts'
       - 'config.json'
       - '.github/workflows/deploy-web.yml'
+      - 'deploy/edgeone/**'
+      - 'scripts/prepare-edgeone.mjs'
 
 concurrency:
   group: afilmory-web
@@ -97,3 +99,29 @@ jobs:
         env:
           ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
         run: node scripts/warm-image-cache.mjs
+
+      # ---------- EdgeOne Makers(可选,国内访问更快)----------
+      # 仓库 Secrets 里有 EDGEONE_API_TOKEN 才会部署,没有就跳过。
+      # 首次部署会自动建项目 my-photos,加速区域「全球(不含中国大陆)」,域名无需备案。
+      # 密码和 Drive 凭据在构建时打包进边缘函数(只在 EdgeOne 服务端,不会出现在网页里);
+      # env -i 保证除这几项外,构建机的其他环境变量一律不带进去。
+      - name: Deploy to EdgeOne
+        env:
+          EDGEONE_API_TOKEN: ${{ secrets.EDGEONE_API_TOKEN }}
+          ACCESS_PASSWORD: ${{ secrets.ACCESS_PASSWORD }}
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+          GOOGLE_DRIVE_REFRESH_TOKEN: ${{ secrets.GOOGLE_DRIVE_REFRESH_TOKEN }}
+        run: |
+          if [ -z "$EDGEONE_API_TOKEN" ]; then
+            echo "未设置 EDGEONE_API_TOKEN,跳过 EdgeOne 部署"
+            exit 0
+          fi
+          node scripts/prepare-edgeone.mjs
+          cd deploy/edgeone
+          env -i PATH="$PATH" HOME="$HOME" \
+            ACCESS_PASSWORD="$ACCESS_PASSWORD" \
+            GOOGLE_DRIVE_CLIENT_ID="$GOOGLE_DRIVE_CLIENT_ID" \
+            GOOGLE_DRIVE_CLIENT_SECRET="$GOOGLE_DRIVE_CLIENT_SECRET" \
+            GOOGLE_DRIVE_REFRESH_TOKEN="$GOOGLE_DRIVE_REFRESH_TOKEN" \
+            npx -y edgeone@1.7.14 makers deploy -n my-photos -a overseas -t "$EDGEONE_API_TOKEN"

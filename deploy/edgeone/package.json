@@ -1,0 +1,5 @@
+{
+  "name": "my-photos-edgeone",
+  "private": true,
+  "description": "EdgeOne Makers 部署包:由 scripts/prepare-edgeone.mjs 填充 public/ 与 generated/,不要手改这两个目录"
+}
