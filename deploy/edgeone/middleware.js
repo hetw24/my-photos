@@ -7,7 +7,7 @@
 // /gd/* 与 /thumbs/* 未解锁一律 401;/gd/* 解锁后交给 edge-functions/gd/[id].js 去 Drive 取图。
 
 import { FULL_HTML, LOCKED_HTML } from './generated/html.js'
-import { gateEnabled, handleLock, handleUnlock, isUnlocked } from './gate.js'
+import { gateEnabled, isUnlocked } from './gate.js'
 
 function htmlResponse(html, state) {
   const body = html.replace('<head>', `<head><script>window.__ACCESS_GATE__=${JSON.stringify(state)}</script>`)
@@ -38,11 +38,9 @@ export async function middleware(context) {
   const { request, env } = context
   const { pathname } = new URL(request.url)
 
-  if (pathname === '/api/access-gate/unlock') {
-    return handleUnlock(request, env)
-  }
-  if (pathname === '/api/access-gate/lock') {
-    return handleLock()
+  // 解锁/上锁交给 edge-functions/api/access-gate/*(中间件里读请求体会出错)
+  if (pathname.startsWith('/api/')) {
+    return context.next()
   }
 
   const enabled = gateEnabled(env)
@@ -64,5 +62,5 @@ export async function middleware(context) {
 
 // 带哈希的代码资源不含照片数据,不进中间件(也省执行次数)
 export const config = {
-  matcher: ['^/(?!assets/|vendor/).*'],
+  matcher: ['^/(?!assets/|vendor/|api/).*'],
 }

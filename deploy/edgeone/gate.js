@@ -82,7 +82,7 @@ export async function handleUnlock(request, env) {
   }
   let password = ''
   try {
-    password = String((await request.json()).password ?? '')
+    password = String(JSON.parse(await request.text()).password ?? '')
   }
   catch {}
   if (!password || !hasPassword(env) || !(await safeEqual(password, env.ACCESS_PASSWORD))) {
