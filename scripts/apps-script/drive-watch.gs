@@ -10,6 +10,10 @@
  * 3. 顶部函数下拉选 setup,点「运行」,按提示授权。之后每小时自动检查。
  *
  * 只有文件夹内容真的变了才会触发 GitHub Actions,不浪费 Actions 分钟数。
+ *
+ * 排查:加了照片却没同步?函数下拉选 testNotify 点「运行」,看下方日志:
+ *   204 = 正常;401 = 令牌错或过期;404 = 令牌没勾这个仓库 / GITHUB_REPO 写错;403 = 令牌缺 Contents 写权限。
+ *   左侧「触发器」里应能看到 checkDrive 每小时一次,「执行」里能看到每次运行记录。
  */
 
 function setup() {
@@ -24,6 +28,12 @@ function setup() {
   Logger.log('已设置:每小时检查一次')
 }
 
+/** 手动测试:不管有没有变化,立刻通知 GitHub 同步一次 */
+function testNotify() {
+  var code = notify_()
+  Logger.log(code === 204 ? '成功:已通知 GitHub,去仓库 Actions 页看 Sync Photos' : '失败,见上一行错误码')
+}
+
 function checkDrive() {
   var props = PropertiesService.getScriptProperties()
   var current = fingerprint_()
@@ -31,6 +41,14 @@ function checkDrive() {
     Logger.log('没有变化')
     return
   }
+  if (notify_() === 204) {
+    props.setProperty('FINGERPRINT', current)
+    Logger.log('检测到变化,已通知 GitHub 同步')
+  }
+}
+
+function notify_() {
+  var props = PropertiesService.getScriptProperties()
   var response = UrlFetchApp.fetch('https://api.github.com/repos/' + props.getProperty('GITHUB_REPO') + '/dispatches', {
     method: 'post',
     contentType: 'application/json',
@@ -41,14 +59,12 @@ function checkDrive() {
     payload: JSON.stringify({ event_type: 'drive-changed' }),
     muteHttpExceptions: true,
   })
-  if (response.getResponseCode() === 204) {
-    props.setProperty('FINGERPRINT', current)
-    Logger.log('检测到变化,已通知 GitHub 同步')
-  }
-  else {
+  var code = response.getResponseCode()
+  if (code !== 204) {
     // 不更新指纹,下个小时会再试
-    Logger.log('通知 GitHub 失败:' + response.getResponseCode() + ' ' + response.getContentText())
+    Logger.log('通知 GitHub 失败:' + code + ' ' + response.getContentText())
   }
+  return code
 }
 
 /** 文件夹(含子文件夹)里所有文件的 ID + 修改时间 + 所在路径,算成一个摘要 */
